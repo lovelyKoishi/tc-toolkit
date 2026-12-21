@@ -2,10 +2,10 @@
  *
  * The exe carries COFF symbols, so both entries are addressed by RVA and verified
  * byte-for-byte against their prologues (any mismatch: no hook, game runs untouched):
- *   render_component_snapshots__main_u413 (0x497CA0) is called from main's render path
+ *   render_component_snapshots__main_u413 (0x4967D0) is called from main's render path
  *     with rcx=board, rdx=snapshot. It is not hit every frame (possibly once per session),
  *     so the detour only captures those two pointers.
- *   preorder_from_frontend__presenterZutilities_u17148 (0x32CEB0) is the game's
+ *   preorder_from_frontend__presenterZutilities_u17148 (0x32BDB0) is the game's
  *     "circuit changed -> recompile" entry: sim_stop_and_refresh -> reset_ui(board) ->
  *     preorder(head, progress, bool) -> compile_thread_send. Main thread only.
  * board and snapshot are locals on main's stack, alive for the whole process; snapshot is
@@ -16,7 +16,7 @@
  * is done tc_recompile_frame consumes pending and issues one preorder_from_frontend - never
  * inside the button callback, which would run reset_ui mid-frame.
  *
- * loaded_level__modelZmodel95types_u840 (0x70ACF0) is a NimString {int64 len; void* ptr}
+ * loaded_level__modelZmodel95types_u841 (0x709CF0) is a NimString {int64 len; void* ptr}
  * read at runtime, used to skip the trigger while no level is loaded.
  */
 /* clang-format off */
@@ -30,9 +30,9 @@
 #include "recompile.hh"
 /* clang-format on */
 
-#define RVA_RENDER_SNAPSHOTS 0x497CA0u
-#define RVA_PREORDER_FROM_FRONTEND 0x32CEB0u
-#define RVA_LOADED_LEVEL 0x70ACF0u
+#define RVA_RENDER_SNAPSHOTS 0x4967D0u
+#define RVA_PREORDER_FROM_FRONTEND 0x32BDB0u
+#define RVA_LOADED_LEVEL 0x709CF0u
 
 static const unsigned char PAT_RENDER_SNAPSHOTS[13] = {
     0x41, 0x57, 0xB8, 0x08, 0x12, 0x00, 0x00,
