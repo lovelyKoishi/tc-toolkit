@@ -1,0 +1,15 @@
+// narrow result type with Int literals
+
+
+
+run_sim: while true {
+
+  var x = load(<U32>, U64 4096)
+
+  var y = x * 65537
+  store(U64 4104, y)
+
+  var z = x << 40
+  store(U64 4112, z)
+  break
+}

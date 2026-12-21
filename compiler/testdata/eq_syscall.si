@@ -1,0 +1,7 @@
+run_sim: while true {
+
+    var p = memory_reserve(4096)
+    store(Ptr 0x150000070, U64 p)
+
+    break run_sim
+}

@@ -1,0 +1,17 @@
+// runtime if/elif lowering; if 1 not pruned
+
+
+
+run_sim: while true {
+  var x = 1
+  if x < 3 {
+    var a = 1
+  } elif x < 5 {
+    var b = 2
+  } else {
+    var c = 3
+  }
+  if 1 {
+    var d = 4
+  }
+}

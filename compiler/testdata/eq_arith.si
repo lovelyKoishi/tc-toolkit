@@ -1,0 +1,15 @@
+def mix(a: Int, b: Int) Int {
+    return (a * 3 + b) / 2
+}
+
+run_sim: while true {
+
+    var i = 0
+
+    while i < 4 {
+        store(Ptr 0x150000010 + i * 8, U64 (mix(i, 10)))
+        i += 1
+    }
+
+    break run_sim
+}

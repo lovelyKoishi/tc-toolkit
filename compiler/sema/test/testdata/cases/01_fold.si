@@ -1,0 +1,7 @@
+// constant folding: narrow-side result type, lshr for >>
+
+run_sim: while true {
+  var a = U8 250 + 10
+  var b = -4 >> 1
+  var c = 7 - 10
+}

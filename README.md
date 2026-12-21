@@ -1,37 +1,97 @@
-# tc-toolkit
+# tc-compiler
 
-《Turing Complete》的替代编译器和仿真性能分析工具。不修改游戏 EXE，可恢复原版编译器。已在 Steam build `25294874` 验证 `host-bmi` 配置；[SI 重发](native/si/README.md)仍是离线实验。
+An unofficial compiler implementation for *Turing Complete*, based on the open-source
+[tc-toolkit](https://github.com/Furan867/tc-toolkit).
 
-## 运行
+The game compiles Simplex circuit source into JIT-executable code through `compile.dll`
+(`compile.dylib` on macOS). This project provides a drop-in hook under the same name: the
+original compiler is kept as `compile_real.*` and can be restored at any time. The hook can
+either forward to the original compiler or compile with the unofficial
+Simplex -> LLVM IR -> x64/arm64 pipeline, and it draws a small toolbox panel inside the
+game's frame for switching optimizations on and off.
 
-依赖：Windows x64、MinGW-w64 GCC 14+（`g++` / `gcc`）、CMake 3.21+、Ninja、Python 3.13+。
+## Optimization
 
-### 准备 LLVM
+The in-game toolbox (bottom-right) has a row of toggle buttons: green = on, gray = off.
+Clicking a button flips it and immediately recompiles the current circuit. Panel overrides
+apply only to the current session; set the same key in the game-directory `opt.ini` to
+persist it. Environment variables follow the same keys as `TC_<SECTION>_<KEY>` (for example
+`TC_OPT_FDP=1`). Precedence: panel > environment > `opt.ini` > empty (off).
 
-已有 LLVM 就直接用，找不到时用 `TC_LLVM_DIR` 指定安装目录。没有则运行 `python simplexc/tools/fetch_llvm.py`。见[镜像包、离线导入和解包要求](simplexc/README.md#llvm)。
+The four optimization buttons (`DCE优化`, `GSA优化`, `LCM优化`, `FDP优化`) are visible only
+while `优化编译` is on.
 
-### 一键编译并部署到游戏
+- **优化编译** (`[core] compiler`): switches between the unofficial compiler (on) and the
+  original game compiler (off). There is no fallback: if the unofficial compiler fails, the
+  build fails with an error.
+- **DCE优化** (`[opt] dce`): removes dead state stores, halt self-checks, etc. from the
+  source before compiling.
+- **GSA优化** (`[opt] gsa`): keeps hot globals and state slots in locals instead of accessing
+  global memory every tick.
+- **LCM优化** (`[opt] lcm`): moves computations behind their guarding condition so they only
+  run on paths that need them.
+- **FDP优化** (`[opt] fdp`): specializes hot loop code per value of a control bit-field so
+  the compiler can fold the resulting compare trees away. Gains depend on circuit shape
+  (decoder-like circuits benefit most); non-matching circuits are unchanged.
 
-**部署和恢复前先退出游戏。** 取好 LLVM 后，从仓库根执行：
+## Lazy compile
+
+The **延迟编译** (`[core] lazy`) button is independent of `优化编译` and works with both the
+original and the unofficial compiler. When enabled, it defers actual compilation until just
+before the circuit runs.
+
+## Build
+
+Dependencies: CMake 3.21+, Ninja, and GCC 14+ (MinGW-w64 on Windows) or Apple clang (macOS).
+
+LLVM is linked statically into the hook. The LLVM source tree is not included in this
+repository: download LLVM 23.1.7 (tag `llvmorg-23.1.7`) and place it at the repository root
+as `llvm-project-llvmorg-23.1.7/`, then build and install it once:
 
 ```sh
-python tools/perf_opt/cli.py build-deploy
+cmake -S llvm-project-llvmorg-23.1.7/llvm -B llvm-project-llvmorg-23.1.7/build-static -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$PWD/llvm-project-llvmorg-23.1.7/install-static" \
+  -DBUILD_SHARED_LIBS=OFF -DLLVM_BUILD_LLVM_DYLIB=OFF -DLLVM_LINK_LLVM_DYLIB=OFF \
+  -DLLVM_TARGETS_TO_BUILD=X86 -DLLVM_ENABLE_ASSERTIONS=OFF -DLLVM_ENABLE_RTTI=OFF \
+  -DLLVM_ENABLE_EH=OFF -DLLVM_BUILD_TOOLS=OFF -DLLVM_INCLUDE_TESTS=OFF
+cmake --install llvm-project-llvmorg-23.1.7/build-static
 ```
 
-恢复原版 `compile.dll`：
+On macOS use `-DLLVM_TARGETS_TO_BUILD=AArch64 -DCMAKE_OSX_ARCHITECTURES=arm64` instead.
+`cmake/FindLLVM.cmake` looks in `$TC_LLVM_DIR`, then
+`<repo>/llvm-project-*/install-static`, then `build-static`; configure fails if no static
+tree is found.
+
+## Build and deploy
+
+Configure the CMake preset and build the `compile_hook` target (the game must be closed
+while deploying):
 
 ```sh
-python tools/perf_opt/cli.py restore
+# Windows
+cmake --preset mingw
+cmake --build build/mingw --target compile_hook
+
+# macOS
+cmake --preset mac
+cmake --build build/mac --target compile_hook
 ```
 
-先用原厂编译器进入主菜单，再按 [Steam 部署与配置指南](tools/perf_opt/README.md)切换到 `host-bmi`。
+The output is `build/out/compile_hook.dll` (Windows) or `build/out/compile_hook.dylib`
+(macOS).
 
-## 开发与测量
+Manual deployment:
 
-[编译器构建与测试](simplexc/README.md) · [SDK 实机基准](tools/resident_board_control/README.md) · [离线 CPU 回放](simplexc/tools/bench_cpu_replay.md) · [项目进度](docs/status.md) · [目录索引](docs/map.md)
+1. Rename the original compiler in the game directory to keep a copy:
+   - Windows: `<game dir>/compile.dll` -> `<game dir>/compile_real.dll`
+   - macOS (`<game dir>` is `Turing Complete.app/Contents/MacOS`):
+     `compile.dylib` -> `compile_real.dylib`
+2. Copy the built hook into the game directory under the original name:
+   - Windows: copy `build/out/compile_hook.dll` to `<game dir>/compile.dll`
+   - macOS: copy `build/out/compile_hook.dylib` to `<game dir>/compile.dylib`, then
+     re-sign it: `codesign --force --sign - "<game dir>/compile.dylib"`
+3. Start the game.
 
-## 许可
-
-[MIT](LICENSE)
-
-第三方依赖及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+To update the deployment later, repeat step 2 (`compile_real.*` is already the original).
+To restore the original compiler, rename `compile_real.*` back to `compile.*`.

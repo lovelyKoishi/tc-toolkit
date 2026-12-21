@@ -1,0 +1,14 @@
+// statement forms: blocks, assign, let, labeled break, return
+
+run_sim: while true {
+  var x = 1
+  {
+    var y = 2
+    x = y + 1
+    break run_sim
+  }
+  x += 3
+  let k = 3 + 4
+  var z = k
+  return
+}

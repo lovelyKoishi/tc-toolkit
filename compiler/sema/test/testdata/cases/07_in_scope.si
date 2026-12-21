@@ -1,0 +1,29 @@
+// in_scope compile-time pruning; no If in HIR
+
+
+
+
+type Point Struct { x: U8 }
+
+run_sim: while true {
+  var x = 1
+  if in_scope("nope") {
+    nope = 1
+  } else {
+    var kept = 2
+  }
+  if in_scope("x") {
+    var here = 3
+  }
+  if in_scope("Point") {
+    var typed = 4
+  }
+  if in_scope("global_seed") {
+    var seeded = 5
+  }
+#if in_scope("nope") {
+  nope2 = 1
+} else {
+  var pp = 6
+}
+}

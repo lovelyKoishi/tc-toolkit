@@ -1,0 +1,10 @@
+// shift mask rounded to power of two
+
+
+run_sim: while true {
+  var x = load(<U5>, U64 4096)
+  var k = load(<U5>, U64 4096)
+  var y = x >> k
+  store(U64 4104, y)
+  break
+}

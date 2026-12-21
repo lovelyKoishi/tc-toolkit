@@ -1,0 +1,8 @@
+// Bool nominal bit; ! and && not folded
+
+run_sim: while true {
+  var t = 1 < 2
+  var u = Bool 2
+  var v = !t
+  var w = t && u
+}

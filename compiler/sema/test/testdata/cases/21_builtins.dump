@@ -1,0 +1,79 @@
+Hir funcs=1 globals=1 externs=0 consts=0 strings=0 structs=0
+  global[0] name="global_seed" ty=U64
+  main key="main" name="main" inst_sig="" pre_body=none cap_index=-1 decl_line=0 line_suffix=0 ret=Void params=0 caps=0
+    Block span=14:0
+      While label="run_sim" span=14:0
+        Const ty=Bool const=0x1 span=14:0
+        Block span=14:0
+          VarDecl ty=S32 name="a" span=15:0
+            Const ty=S32 const=0xfffffffc span=15:0
+          VarDecl ty=S32 name="b" span=16:0
+            Const ty=S32 const=0xfffffffe span=16:0
+          VarDecl ty=U8 name="c" span=17:0
+            Call ty=U8 callee=builtin:4 span=17:0
+              Const ty=U8 const=0x1 span=17:0
+          VarDecl ty=U8 name="d" span=18:0
+            Const ty=U8 const=0xc0 span=18:0
+          VarDecl ty=U8 name="m" span=19:0
+            Const ty=U8 const=0x7 span=19:0
+          VarDecl ty=S32 name="n" span=20:0
+            Const ty=S32 const=0x3 span=20:0
+          VarDecl ty=Arr[U8] name="t" span=21:0
+            Call ty=Arr[U8] callee=builtin:10 span=21:0
+              Const ty=S64 const=0x4 span=21:0
+          VarDecl ty=U64 name="s" span=22:0
+            Call ty=U64 callee=builtin:11 span=22:0
+              Global ty=U64 global=0 span=22:0
+          VarDecl ty=U64 name="q" span=23:0
+            Call ty=U64 callee=builtin:11 span=23:0
+              Global ty=U64 global=0 span=23:0
+              Const ty=U64 const=0x64 span=23:0
+          VarDecl ty=U8 name="p" span=24:0
+            Call ty=U8 callee=func:0 span=24:0
+              Const ty=U8 const=0x5 span=24:0
+              Const ty=U8 const=0x7 span=24:0
+          VarDecl ty=S32 name="r" span=25:0
+            Const ty=S32 const=0xffffffff span=25:0
+          VarDecl ty=U8 name="u" span=26:0
+            Const ty=U8 const=0x1 span=26:0
+          VarDecl ty=U8 name="c0" span=28:0
+            Call ty=U8 callee=builtin:4 span=28:0
+              Const ty=U8 const=0x0 span=28:0
+          VarDecl ty=U8 name="c1" span=29:0
+            Call ty=U8 callee=builtin:5 span=29:0
+              Const ty=U8 const=0x0 span=29:0
+          VarDecl ty=U32 name="c2" span=30:0
+            Call ty=U32 callee=builtin:5 span=30:0
+              Const ty=U32 const=0x8 span=30:0
+          VarDecl ty=U8 name="c3" span=32:0
+            Const ty=U8 const=0x3 span=32:0
+          VarDecl ty=U8 name="c4" span=33:0
+            Const ty=U8 const=0x1 span=33:0
+          VarDecl ty=U8 name="c5" span=34:0
+            Const ty=U8 const=0x1 span=34:0
+          VarDecl ty=U32 name="c6" span=36:0
+            Const ty=U32 const=0xff0000ff span=36:0
+          VarDecl ty=U32 name="c7" span=37:0
+            Const ty=U32 const=0x80000000 span=37:0
+          VarDecl ty=U32 name="c8" span=38:0
+            Const ty=U32 const=0x3 span=38:0
+          Assign span=39:0
+            Index ty=U8 span=39:0
+              Local ty=Arr[U8] name="t" span=39:0
+              Const ty=S64 const=0x1 span=39:0
+            Cast ty=U8 cast=trunc span=39:0
+              Local ty=U8 name="d" span=39:0
+  func[0] key="pick" name="pick" inst_sig="" pre_body=none cap_index=-1 decl_line=10 line_suffix=0 ret=U8 params=2 caps=0
+    param[0] name="x" ty=U8
+    param[1] name="y" ty=U8
+    Block span=10:0
+      Return span=11:0
+        Cast ty=U8 cast=raw span=11:0
+          Call ty=U8 callee=builtin:8 span=11:0
+            Cast ty=U8 cast=raw span=11:0
+              Local ty=U8 name="x" span=11:0
+            Cast ty=U8 cast=raw span=11:0
+              Call ty=U8 callee=builtin:9 span=11:0
+                Cast ty=U8 cast=raw span=11:0
+                  Local ty=U8 name="y" span=11:0
+                Const ty=U8 const=0x3 span=11:0

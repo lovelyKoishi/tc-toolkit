@@ -1,0 +1,18 @@
+// raw_cast compile-time constant; aggregate global init
+
+
+type Pair Struct {
+  lo: U32,
+  hi: U32,
+}
+
+var table = raw_cast(<Arr[U64]>, 4096)
+var zero = Pair {}
+const #BASE = raw_cast(<U64>, 2416573349888)
+const #NEXT = #BASE + 8
+
+run_sim: while true {
+  var a = table[0]
+  var z = zero.hi
+  var n = #NEXT
+}

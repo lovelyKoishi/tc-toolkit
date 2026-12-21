@@ -1,0 +1,16 @@
+// struct layout: declared order, no padding; composite literal by name
+
+
+
+
+
+type Point Struct { x: U8, y: U32, z: U16 }
+
+run_sim: while true {
+  var p = Point {
+    y: 7,
+    x: 1,
+  }
+  p.z = 2
+  var w = p.y
+}

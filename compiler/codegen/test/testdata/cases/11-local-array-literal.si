@@ -1,0 +1,16 @@
+// local array literal is writable memory
+
+
+
+
+
+
+run_sim: while true {
+  var a = [0, 0, 0, 0]
+  a[1] = 5
+  var i = 2
+  a[i] = 7
+  let v = a[1] + a[i]
+  store(U64 4104, U64 v)
+  break
+}

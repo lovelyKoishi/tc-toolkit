@@ -1,0 +1,10 @@
+// Str concat and string escapes
+
+
+run_sim: while true {
+  var a = 'ab'
+  var b = a + 'cd'
+  var t = 'A\tB\nC'
+  var u = 'x\by\x42z'
+  var v = `{a}=\t{a}`
+}

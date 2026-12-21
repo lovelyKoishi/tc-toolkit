@@ -1,0 +1,17 @@
+// switch lowering: no fallthrough, default last, Str dispatch
+
+
+
+run_sim: while true {
+  var x = 2
+  switch x
+  case 1 { x = 10 }
+  case 2 {
+    x = 20
+    break run_sim
+  }
+  default { x = 30 }
+  var s = 'b'
+  switch s
+  case 'b' { x = 1 }
+}

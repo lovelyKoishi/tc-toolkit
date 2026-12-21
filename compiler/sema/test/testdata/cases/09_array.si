@@ -1,0 +1,9 @@
+// arrays: static literal, empty array, index node
+
+
+run_sim: while true {
+  var a = [1, 2, 3]
+  var e = Arr[U8] []
+  a[1] = e[0]
+  var z = a[0]
+}

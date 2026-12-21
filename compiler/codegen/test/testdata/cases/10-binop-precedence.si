@@ -1,0 +1,15 @@
+// binary operator precedence and associativity
+
+
+
+
+
+run_sim: while true {
+  var p = 3 + 2 & 1
+  var q = 2 | 1 ^ 3
+  var r = 1 << 2 * 2
+  store(U64 4104, U64 p)
+  store(U64 4112, U64 q)
+  store(U64 4120, U64 r)
+  break
+}

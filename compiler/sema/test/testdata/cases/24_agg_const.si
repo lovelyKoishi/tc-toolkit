@@ -1,0 +1,24 @@
+// aggregate constants pooled once and shared
+
+
+
+type Pair Struct {
+  lo: U8,
+  hi: U8,
+}
+
+const #NAME = "abc"
+
+def pick(i: Int) U8 {
+  return #PATTERN[i]
+}
+
+run_sim: while true {
+  const #PATTERN = [U1 1, 0, 1]
+  const #ZERO = Pair {}
+  var a = pick(1)
+  var b = #PATTERN[0]
+  var n = U16 #NAME.len()
+  var z = #ZERO
+  if a == b { break }
+}

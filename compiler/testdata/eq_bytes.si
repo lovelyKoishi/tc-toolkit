@@ -1,0 +1,13 @@
+run_sim: while true {
+
+    store(Ptr 0x150000040, U8 0xAB)
+    store(Ptr 0x150000041, U8 0xCD)
+
+    var narrow = load(<U16>, Ptr 0x150000040)
+    store(Ptr 0x150000048, U64 narrow)
+
+    var byte_hi = load(<U8>, Ptr 0x150000041)
+    store(Ptr 0x150000050, U64 byte_hi)
+
+    break run_sim
+}

@@ -1,0 +1,10 @@
+// division by zero: no trap
+
+
+run_sim: while true {
+  var zero = S32 0
+  var a = S32 -7
+  var q = a / zero
+  var r = a % zero
+  break
+}

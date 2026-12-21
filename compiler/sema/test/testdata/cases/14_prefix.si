@@ -1,0 +1,6 @@
+// prefix global_seed added on demand
+
+run_sim: while true {
+  global_seed = Seed 5
+  var s = global_seed + 1
+}

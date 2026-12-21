@@ -1,0 +1,5 @@
+llvm.cttz.i64
+llvm.ctlz.i64
+urem i64
+shl i64
+lshr i64

@@ -1,0 +1,104 @@
+/*
+ * TCRV semihost protocol constants.
+ *
+ * Generated from core/include/tcm_semihost.h.in.  The values come from
+ * cmake/semihost.cmake and are shared by the guest cross-build and the host
+ * emulator build (both include cmake/config.cmake).
+ *
+ * Keep in sync with the game MOD copy (separate repository):
+ *   tc-compiler/mods/ffff0000-ffff0020-semihost/semihost.h
+ */
+
+#ifndef TCRV_SEMIHOST_H
+#define TCRV_SEMIHOST_H
+
+/* ── Semihost aperture ───────────────────────────────────────────────────
+ * Register offsets are absolute addresses derived from the base:
+ *   +0x00 MAGIC   (read-only)  'EMUS' = emulator, 'MODS' = game MOD
+ *   +0x04 RESULT
+ *   +0x08 CMD     (write triggers)
+ *   +0x0C ARG0 .. +0x1C ARG4
+ */
+#define TCM_MMIO_SEMIHOST_BASE     @TCM_MMIO_SEMIHOST_BASE@
+#define TCM_MMIO_SEMIHOST_END      @TCM_MMIO_SEMIHOST_END@
+#define TCM_MMIO_SEMIHOST_MAGIC    @TCM_MMIO_SEMIHOST_MAGIC@
+#define TCM_MMIO_SEMIHOST_RESULT   @TCM_MMIO_SEMIHOST_RESULT@
+#define TCM_MMIO_SEMIHOST_CMD      @TCM_MMIO_SEMIHOST_CMD@
+#define TCM_MMIO_SEMIHOST_ARG0     @TCM_MMIO_SEMIHOST_ARG0@
+#define TCM_MMIO_SEMIHOST_ARG1     @TCM_MMIO_SEMIHOST_ARG1@
+#define TCM_MMIO_SEMIHOST_ARG2     @TCM_MMIO_SEMIHOST_ARG2@
+#define TCM_MMIO_SEMIHOST_ARG3     @TCM_MMIO_SEMIHOST_ARG3@
+#define TCM_MMIO_SEMIHOST_ARG4     @TCM_MMIO_SEMIHOST_ARG4@
+
+/* ── Host identifier ─────────────────────────────────────────────────── */
+/* MAGIC value exposed at TCM_MMIO_SEMIHOST_MAGIC: "EMUS" = the TCRV
+ * emulator, "MODS" = a game MOD; both service the semihost bridge.  Real
+ * hardware leaves the window unimplemented. */
+#define TCM_SEMIHOST_MAGIC_EMU     @TCM_SEMIHOST_MAGIC_EMU@
+#define TCM_SEMIHOST_MAGIC_MOD     @TCM_SEMIHOST_MAGIC_MOD@
+
+/* ── Command opcodes (written to SEMIHOST_CMD) ──────────────────────────
+ * The full 32-bit word is the opcode (no bit masking); the upper bits are
+ * reserved for future extensions. */
+#define TCM_SEMIHOST_OP_NOOP       @TCM_SEMIHOST_OP_NOOP@
+#define TCM_SEMIHOST_OP_STDIN      @TCM_SEMIHOST_OP_STDIN@
+#define TCM_SEMIHOST_OP_STDOUT     @TCM_SEMIHOST_OP_STDOUT@
+#define TCM_SEMIHOST_OP_STDERR     @TCM_SEMIHOST_OP_STDERR@
+/* Terminate the guest: ARG0 = shutdown reason, ARG1 = exit status. */
+#define TCM_SEMIHOST_OP_EXIT       @TCM_SEMIHOST_OP_EXIT@
+/* SOUND: ARG0 = subcommand, ARG1 = note id, ARG2 = volume (0..255),
+ * ARG3 = pitch (8.8 fixed point; 256 = 1.0x).  Fire-and-forget. */
+#define TCM_SEMIHOST_OP_SOUND      @TCM_SEMIHOST_OP_SOUND@
+/* NETWORK: ARG0 = subcommand, ARG1..ARG3 = arguments, ARG4 = wait budget
+ * (ms; 0 = host default, 0xFFFFFFFF = return immediately).  RESULT >=
+ * 0xFFFF0000 is an error; the low 16 bits are the error code below. */
+#define TCM_SEMIHOST_OP_NETWORK    @TCM_SEMIHOST_OP_NETWORK@
+
+/* ── SOUND subcommands (ARG0) ─────────────────────────────────────────── */
+#define TCM_SEMIHOST_SOUND_SUB_NOOP             @TCM_SEMIHOST_SOUND_SUB_NOOP@
+#define TCM_SEMIHOST_SOUND_SUB_PLAY             @TCM_SEMIHOST_SOUND_SUB_PLAY@
+#define TCM_SEMIHOST_SOUND_SUB_RESET_AND_PLAY   @TCM_SEMIHOST_SOUND_SUB_RESET_AND_PLAY@
+#define TCM_SEMIHOST_SOUND_SUB_STOP             @TCM_SEMIHOST_SOUND_SUB_STOP@
+
+/* ── NETWORK subcommands (ARG0) ───────────────────────────────────────── */
+#define TCM_SEMIHOST_NETWORK_SUB_NOOP       @TCM_SEMIHOST_NETWORK_SUB_NOOP@
+#define TCM_SEMIHOST_NETWORK_SUB_OPEN       @TCM_SEMIHOST_NETWORK_SUB_OPEN@
+#define TCM_SEMIHOST_NETWORK_SUB_CLOSE      @TCM_SEMIHOST_NETWORK_SUB_CLOSE@
+#define TCM_SEMIHOST_NETWORK_SUB_BIND       @TCM_SEMIHOST_NETWORK_SUB_BIND@
+#define TCM_SEMIHOST_NETWORK_SUB_LISTEN     @TCM_SEMIHOST_NETWORK_SUB_LISTEN@
+#define TCM_SEMIHOST_NETWORK_SUB_CONNECT    @TCM_SEMIHOST_NETWORK_SUB_CONNECT@
+#define TCM_SEMIHOST_NETWORK_SUB_ACCEPT     @TCM_SEMIHOST_NETWORK_SUB_ACCEPT@
+#define TCM_SEMIHOST_NETWORK_SUB_SEND       @TCM_SEMIHOST_NETWORK_SUB_SEND@
+#define TCM_SEMIHOST_NETWORK_SUB_RECV       @TCM_SEMIHOST_NETWORK_SUB_RECV@
+#define TCM_SEMIHOST_NETWORK_SUB_RESET_ALL  @TCM_SEMIHOST_NETWORK_SUB_RESET_ALL@
+
+/* ip is the integer value of a dotted-quad address (127.0.0.1 = 0x7F000001).
+ * BIND with ip = 0 means 127.0.0.1 under the loopback policy and INADDR_ANY
+ * under the any policy. */
+#define TCM_SEMIHOST_IP_LOOPBACK       @TCM_SEMIHOST_IP_LOOPBACK@
+#define TCM_SEMIHOST_BUDGET_IMMEDIATE  @TCM_SEMIHOST_BUDGET_IMMEDIATE@
+
+/* Returned by STDIN when the host has no -stdin file wired up. */
+#define TCM_SEMIHOST_NO_STDIN          @TCM_SEMIHOST_NO_STDIN@
+
+/* ── Error codes (RESULT >= 0xFFFF0000) ───────────────────────────────
+ * Host errno is not passed through: the guest ABI must not drift between
+ * platforms.  The low 16 bits carry the code below. */
+#define TCM_SEMIHOST_ERROR_BASE      @TCM_SEMIHOST_ERROR_BASE@
+
+#define TCM_SEMIHOST_E_GENERIC       @TCM_SEMIHOST_E_GENERIC@   /* other host error */
+#define TCM_SEMIHOST_E_PERM          @TCM_SEMIHOST_E_PERM@      /* policy denied */
+#define TCM_SEMIHOST_E_NOENT         @TCM_SEMIHOST_E_NOENT@     /* invalid/destroyed handle */
+#define TCM_SEMIHOST_E_NOMEM         @TCM_SEMIHOST_E_NOMEM@     /* handles exhausted */
+#define TCM_SEMIHOST_E_INVAL         @TCM_SEMIHOST_E_INVAL@     /* invalid argument */
+#define TCM_SEMIHOST_E_TIMEOUT       @TCM_SEMIHOST_E_TIMEOUT@   /* budget exhausted, zero bytes moved */
+#define TCM_SEMIHOST_E_REFUSED       @TCM_SEMIHOST_E_REFUSED@   /* connection refused */
+#define TCM_SEMIHOST_E_RESET         @TCM_SEMIHOST_E_RESET@     /* peer reset / pipe broken */
+#define TCM_SEMIHOST_E_ADDRINUSE     @TCM_SEMIHOST_E_ADDRINUSE@ /* port already in use */
+#define TCM_SEMIHOST_E_NOTCONN       @TCM_SEMIHOST_E_NOTCONN@   /* wrong state */
+#define TCM_SEMIHOST_E_UNREACH       @TCM_SEMIHOST_E_UNREACH@   /* destination unreachable */
+#define TCM_SEMIHOST_E_TOOBIG        @TCM_SEMIHOST_E_TOOBIG@    /* buf + len outside memory */
+#define TCM_SEMIHOST_E_NOSYS         @TCM_SEMIHOST_E_NOSYS@     /* host network stack unavailable */
+#define TCM_SEMIHOST_E_NOSUPPORT     @TCM_SEMIHOST_E_NOSUPPORT@ /* unknown op / sub */
+
+#endif /* TCRV_SEMIHOST_H */

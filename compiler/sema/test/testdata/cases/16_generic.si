@@ -1,0 +1,16 @@
+// generic monomorphization by concrete type args
+
+
+
+def sz(t: @Type) U64 { return size(t) }
+def anyof(a: @Any) U64 { return size(a) }
+def widen(n: @Size, k: U64) U64 { return size(n) * k }
+def idv(t: @Type) @Type { return t }
+run_sim: while true {
+  var p = 1000
+  var a = sz(load(<U8>, p))
+  var b = sz(load(<Int>, p))
+  var c = anyof(load(<U32>, p))
+  var d = widen(3, <U16>)
+  var e = idv(load(<U8>, p))
+}

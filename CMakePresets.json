@@ -1,0 +1,29 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "mac",
+      "displayName": "macOS (Apple clang) + Ninja",
+      "description": "Build compiler/ and hook/; outputs in build/out/, intermediates in build/mac/",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/mac"
+    },
+    {
+      "name": "mingw",
+      "displayName": "Windows (MinGW-w64) + Ninja",
+      "description": "Build compiler/ (full Windows set); outputs in build/out/, intermediates in build/mingw/",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/mingw"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "mac",
+      "configurePreset": "mac"
+    },
+    {
+      "name": "mingw",
+      "configurePreset": "mingw"
+    }
+  ]
+}

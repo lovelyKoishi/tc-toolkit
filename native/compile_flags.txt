@@ -1,6 +1,0 @@
--std=c17
--std=c++23
--Ifacility/include
--Ifacility
--Iforward
--Ihook

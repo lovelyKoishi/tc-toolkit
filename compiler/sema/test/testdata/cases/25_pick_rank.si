@@ -1,0 +1,16 @@
+// overload pick ranking
+
+
+
+
+
+
+def str(a: Bool) U64 { return 1 }
+def str(a: Uint) U64 { return 2 }
+def str(a: @Type) U64 { return 3 }
+run_sim: while true {
+  var b = str(true)
+  var u = str(U3 0)
+  var w = str(U8 255)
+  var s = str('x')
+}

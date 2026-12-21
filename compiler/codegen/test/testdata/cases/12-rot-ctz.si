@@ -1,0 +1,21 @@
+// rotate/ctz/clz IR shapes
+
+
+
+
+
+run_sim: while true {
+  var x = load(<U32>, U64 4096)
+  var n = load(<U32>, U64 4096)
+  var a = rol(x, n)
+  var b = ror(x, n)
+  var c = ctz(x)
+  var d = clz(x)
+  var e = ctz(U8 0)
+  store(U64 4104, U64 a)
+  store(U64 4112, U64 b)
+  store(U64 4120, U64 c)
+  store(U64 4128, U64 d)
+  store(U64 4136, U64 e)
+  break
+}

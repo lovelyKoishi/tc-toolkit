@@ -1,33 +1,15 @@
-# 白名单模式：根级默认全忽略，只放行下面显式列出的条目。
-# 被 /* 顺带挡住的（无需规则，列此备查）：recovered/、work/、tmp/、data/、build/、.cache/、
-# .ruff_cache/、.vscode/、opt.ini、compile_commands.json
-/*
-!/.gitignore
-!/.gitattributes
-!/LICENSE
-!/*.md
-!/opt.ini.example
-!/cmake/
-!/docs/
-!/simplexc/
-!/tools/
-!/libs/
-!/services/
-!/native/
-!/hotspot/
-# compat：agent 画像（按游戏构建分文件的 RVA 表，必须入库 —— 缺画像时 agent 一律 unsupported）
-!/compat/
-
-# hotspot：源码与 config.example.ini 入库；config.ini 是运行时配置，不入库
-/hotspot/workspace/
-/hotspot/consumer/build/
-/hotspot/consumer/compile_commands.json
-/hotspot/config.ini
-
-# native：agent/loader 的构建产物
-/native/build/
-
-# 各层通用的系统 / Python 垃圾
+/build/
+/.deps/
+/work/
+/recovered/
+assets/corpus/ref/
+compile_commands.json
+cmake-build-*/
+llvm-project*/
+/.vscode/
+/.idea/
+/.cache/
+/.ruff_cache/
 **/__pycache__/
 **/*.pyc
 **/Thumbs.db

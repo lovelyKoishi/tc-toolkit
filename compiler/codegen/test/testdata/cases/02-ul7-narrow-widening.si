@@ -1,0 +1,15 @@
+// narrowing to widening: zext vs sext
+
+
+
+run_sim: while true {
+
+  var c = U64 (S32 -8)
+
+
+  var s = S32 -8
+  var u = U64 s
+
+  var e = U8 511
+  break
+}

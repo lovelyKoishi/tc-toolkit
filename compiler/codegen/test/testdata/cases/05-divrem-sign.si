@@ -1,0 +1,19 @@
+// div/rem signedness from dividend type
+
+
+
+run_sim: while true {
+  var d = S32 2
+
+  var u = U32 4294967289
+  var q1 = u / d
+
+  var s = S32 -7
+  var q2 = s / d
+
+  var m = U64 9
+  var q3 = m % d
+
+  var f = (S32 0 - S32 7) / d
+  break
+}

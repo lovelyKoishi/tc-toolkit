@@ -1,0 +1,20 @@
+// method sugar: .len() and .ms()
+
+
+
+
+
+const #CYCLE = 7
+
+run_sim: while true {
+  var s = "abcd"
+  var n = s.len()
+  var a = [1, 2, 3]
+  var m = a.len()
+  var cycles = U32 5
+  var t = cycles.ms()
+  sleep(t)
+  var e = Arr[U8] []
+  var z = e.len()
+  var w = #CYCLE.ms()
+}

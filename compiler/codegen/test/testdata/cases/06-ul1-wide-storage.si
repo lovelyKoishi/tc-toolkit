@@ -1,0 +1,11 @@
+// N>32 uses 8-byte storage
+
+
+
+run_sim: while true {
+
+  var v = load(<U33>, U64 4096)
+
+  store(U64 4104, v)
+  break
+}

@@ -1,0 +1,8 @@
+// Str literals in pool; Str == Str uses streq/strne
+
+
+run_sim: while true {
+  var s = 'abc'
+  var same = s == 'abc'
+  var diff = s != 'abd'
+}

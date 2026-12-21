@@ -1,0 +1,7 @@
+run_sim: while true {
+
+    print_using_stack(42)
+    store(Ptr 0x150000080, U64 0x1234)
+
+    break run_sim
+}

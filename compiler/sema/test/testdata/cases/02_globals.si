@@ -1,0 +1,8 @@
+// name sources: top const, global var, local
+
+const #N = 5
+var g = #N * 2
+
+run_sim: while true {
+  var x = g + #N
+}

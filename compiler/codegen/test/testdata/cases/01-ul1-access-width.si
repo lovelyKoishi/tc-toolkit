@@ -1,0 +1,13 @@
+// access width and byte addressing
+
+
+
+run_sim: while true {
+
+  store(U64 4104, load(<U24>, U64 4104 + 8))
+
+  store(U64 4120, load(<U5>, U64 4112))
+
+  store(U64 4128, load(<U64>, U64 4104))
+  break
+}

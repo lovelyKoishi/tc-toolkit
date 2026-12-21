@@ -1,0 +1,17 @@
+// top-level calls: overload by arg type, recursion, mutual call
+
+
+def pick(a: Bool) U64 { return 1 }
+def pick(a: Str) U64 { return 2 }
+def tall(n: U64) U64 {
+  if n == 0 { return 0 }
+  return tall(n - 1) + 1
+}
+def is_even(n: U64) Bool { return n == 0 ? true : is_odd(n - 1) }
+def is_odd(n: U64) Bool { return n == 0 ? false : is_even(n - 1) }
+run_sim: while true {
+  var b = pick(true)
+  var s = pick('x')
+  var t = tall(3)
+  var e = is_even(4)
+}

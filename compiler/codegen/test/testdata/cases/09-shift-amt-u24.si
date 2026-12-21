@@ -1,0 +1,10 @@
+// U24 shift mask is 31
+
+
+run_sim: while true {
+  var w = load(<U24>, U64 4096)
+  var q = load(<U24>, U64 4096)
+  var r = w << q
+  store(U64 4104, r)
+  break
+}

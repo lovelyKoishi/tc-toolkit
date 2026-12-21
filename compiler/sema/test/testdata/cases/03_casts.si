@@ -1,0 +1,8 @@
+// implicit casts made explicit; widen to wider side
+
+
+run_sim: while true {
+  var a = U8 200
+  var b = U64 2
+  var c = a + b
+}

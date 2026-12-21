@@ -1,0 +1,367 @@
+/*
+ * TCRV mmio-rt protocol constants.
+ *
+ * Generated from core/include/tcm_mmio_rt.h.in.  The values come from
+ * cmake/mmio/mmiort.cmake and are shared by the guest cross-build and the host
+ * emulator build (both include cmake/config.cmake).
+ *
+ * The mmio-rt aperture offloads the compiler runtime builtins (soft-float,
+ * complex, 64-bit integer) to an MMIO accelerator.  It is the sibling of the
+ * semihost bridge, which sits immediately before it
+ * (TCM_MMIO_SEMIHOST_BASE .. TCM_MMIO_SEMIHOST_END == TCM_MMIO_RT_BASE).
+ *
+ * ── Aperture layout ─────────────────────────────────────────────────────
+ *   +0x00 MAGIC  (read-only)   'TCRT' when the aperture is implemented
+ *   +0x04 FLAGS  (read-only)   exception flags of the last operation
+ *   +0x08 CMD    (write triggers; completes synchronously)
+ *   +0x0C ARG0 .. +0x28 ARG7   operand words
+ *   +0x2C RES0 .. +0x38 RES3   result words (+0x3C reserved)
+ *
+ * There is no rounding-mode register: compiler-rt only exports __fe_getround
+ * (whose default implementation pins round-to-nearest) and its float->int
+ * helpers do not consult a runtime mode, so the accelerator always computes
+ * with round-to-nearest.
+ *
+ * ── Argument convention ─────────────────────────────────────────────────
+ * The k-th 64-bit operand occupies ARG[2k] (low word) and ARG[2k+1] (high
+ * word); 32-bit operands use only the low word.
+ *   * unary  (neg / fix / float / bit ops)   arg0
+ *   * binary (add / sub / mul / div / cmp)   arg0, arg1
+ *   * shift  (shl / shr / ushr)              arg0, arg1 = count (low 32)
+ *   * complex (c32 / c64 mul / div)          arg0 = a.re, arg1 = a.im,
+ *                                            arg2 = b.re, arg3 = b.im
+ *
+ * ── Result convention ───────────────────────────────────────────────────
+ * One rule for every shape: the k-th result value occupies the k-th 64-bit
+ * slot — RES[2k] (low word) and RES[2k+1] (high word).  A 32-bit value fills
+ * only the low word; the high word reads back as zero.
+ *   * single 32-bit value (int, compare, ffs, ...)   slot 0 = RES0
+ *   * single 64-bit value (f64, i64, u64)            slot 0 = RES0, RES1
+ *   * division with remainder                        quotient = slot 0,
+ *                                                    remainder = slot 1
+ *                                                    (RES2, RES3)
+ *   * 32-bit complex                                 re = RES0, im = RES2
+ *   * 64-bit complex                                 re = RES0/1, im = RES2/3
+ *   * overflow-checked integer ops                   result + FLAGS.OVERFLOW
+ *
+ * ── Semantics ───────────────────────────────────────────────────────────
+ * A write to CMD performs the whole operation synchronously: when the store
+ * retires the RES registers and FLAGS are valid and a following load observes
+ * them.  There is no BUSY/READY handshake.  Guests need nothing beyond
+ * volatile accesses to these registers — C evaluates volatile accesses
+ * strictly in abstract-machine order, so the ARG stores cannot sink past the
+ * CMD store and the RES loads cannot rise above it.  No fence or compiler
+ * barrier is required on either side of CMD (TCRV implements no `fence`
+ * instruction anyway), and both sides are single-threaded, so there is no
+ * third agent to order against.  Software that reads a MAGIC value other than
+ * TCM_RT_MAGIC must treat the accelerator as absent.
+ *
+ * Integer division with a zero divisor yields a zero quotient (and a zero
+ * remainder for the divmod forms).  This is a pin on the accelerator: it
+ * deliberately matches neither compiler-rt (whose d == 0 behavior is
+ * "unspecified", see int_div_impl.inc) nor RISC-V M-extension hardware
+ * semantics (div -> -1, rem -> dividend).  A divisor of -1 with dividend
+ * INT_MIN (or INT64_MIN) yields q = dividend, r = 0, matching the
+ * compiler-rt sign-correction result.
+ */
+
+#ifndef TCRV_MMIO_RT_H
+#define TCRV_MMIO_RT_H
+
+/* ── Aperture ─────────────────────────────────────────────────────────── */
+#define TCM_MMIO_RT_BASE   @TCM_MMIO_RT_BASE@
+#define TCM_MMIO_RT_END    @TCM_MMIO_RT_END@
+#define TCM_MMIO_RT_MAGIC  @TCM_MMIO_RT_MAGIC@
+#define TCM_MMIO_RT_FLAGS  @TCM_MMIO_RT_FLAGS@
+#define TCM_MMIO_RT_CMD    @TCM_MMIO_RT_CMD@
+#define TCM_MMIO_RT_ARG0   @TCM_MMIO_RT_ARG0@
+#define TCM_MMIO_RT_ARG1   @TCM_MMIO_RT_ARG1@
+#define TCM_MMIO_RT_ARG2   @TCM_MMIO_RT_ARG2@
+#define TCM_MMIO_RT_ARG3   @TCM_MMIO_RT_ARG3@
+#define TCM_MMIO_RT_ARG4   @TCM_MMIO_RT_ARG4@
+#define TCM_MMIO_RT_ARG5   @TCM_MMIO_RT_ARG5@
+#define TCM_MMIO_RT_ARG6   @TCM_MMIO_RT_ARG6@
+#define TCM_MMIO_RT_ARG7   @TCM_MMIO_RT_ARG7@
+#define TCM_MMIO_RT_RES0   @TCM_MMIO_RT_RES0@
+#define TCM_MMIO_RT_RES1   @TCM_MMIO_RT_RES1@
+#define TCM_MMIO_RT_RES2   @TCM_MMIO_RT_RES2@
+#define TCM_MMIO_RT_RES3   @TCM_MMIO_RT_RES3@
+
+/* Word helpers: k-th 64-bit operand / result. */
+#define TCM_MMIO_RT_ARG(n) (TCM_MMIO_RT_ARG0 + 4 * (n))
+#define TCM_MMIO_RT_RES(n) (TCM_MMIO_RT_RES0 + 4 * (n))
+
+/* ── Host identifier ─────────────────────────────────────────────────── */
+#define TCM_RT_MAGIC @TCM_RT_MAGIC@
+
+/* ── FLAGS register: exception flags of the last operation ─────────────
+ * Only OVERFLOW is produced today (by the overflow-checked integer ops and
+ * __mulodi4).  INEXACT / INVALID / DIVBYZERO / UNDERFLOW are defined for a
+ * future fenv implementation but are never set by the accelerator, so guests
+ * must not rely on them.
+ */
+#define TCM_RT_FLAG_INEXACT    @TCM_RT_FLAG_INEXACT@
+#define TCM_RT_FLAG_INVALID    @TCM_RT_FLAG_INVALID@
+#define TCM_RT_FLAG_DIVBYZERO  @TCM_RT_FLAG_DIVBYZERO@
+#define TCM_RT_FLAG_OVERFLOW   @TCM_RT_FLAG_OVERFLOW@
+#define TCM_RT_FLAG_UNDERFLOW  @TCM_RT_FLAG_UNDERFLOW@
+
+/* ── Opcodes (written to TCM_MMIO_RT_CMD) ─────────────────────────────── */
+#define TCM_RT_OP_NOOP            @TCM_RT_OP_NOOP@
+
+/* 32-bit float: arithmetic */
+#define TCM_RT_OP_ADD_F32         @TCM_RT_OP_ADD_F32@
+#define TCM_RT_OP_SUB_F32         @TCM_RT_OP_SUB_F32@
+#define TCM_RT_OP_MUL_F32         @TCM_RT_OP_MUL_F32@
+#define TCM_RT_OP_DIV_F32         @TCM_RT_OP_DIV_F32@
+#define TCM_RT_OP_NEG_F32         @TCM_RT_OP_NEG_F32@
+
+/* 64-bit float: arithmetic */
+#define TCM_RT_OP_ADD_F64         @TCM_RT_OP_ADD_F64@
+#define TCM_RT_OP_SUB_F64         @TCM_RT_OP_SUB_F64@
+#define TCM_RT_OP_MUL_F64         @TCM_RT_OP_MUL_F64@
+#define TCM_RT_OP_DIV_F64         @TCM_RT_OP_DIV_F64@
+#define TCM_RT_OP_NEG_F64         @TCM_RT_OP_NEG_F64@
+
+/* 32-bit float: comparisons (result -1/0/1, as compiler-rt) */
+#define TCM_RT_OP_CMP_EQ_F32      @TCM_RT_OP_CMP_EQ_F32@
+#define TCM_RT_OP_CMP_NE_F32      @TCM_RT_OP_CMP_NE_F32@
+#define TCM_RT_OP_CMP_LE_F32      @TCM_RT_OP_CMP_LE_F32@
+#define TCM_RT_OP_CMP_LT_F32      @TCM_RT_OP_CMP_LT_F32@
+#define TCM_RT_OP_CMP_GE_F32      @TCM_RT_OP_CMP_GE_F32@
+#define TCM_RT_OP_CMP_GT_F32      @TCM_RT_OP_CMP_GT_F32@
+#define TCM_RT_OP_CMP_UNORD_F32   @TCM_RT_OP_CMP_UNORD_F32@
+#define TCM_RT_OP_CMP_F32         @TCM_RT_OP_CMP_F32@
+
+/* 64-bit float: comparisons */
+#define TCM_RT_OP_CMP_EQ_F64      @TCM_RT_OP_CMP_EQ_F64@
+#define TCM_RT_OP_CMP_NE_F64      @TCM_RT_OP_CMP_NE_F64@
+#define TCM_RT_OP_CMP_LE_F64      @TCM_RT_OP_CMP_LE_F64@
+#define TCM_RT_OP_CMP_LT_F64      @TCM_RT_OP_CMP_LT_F64@
+#define TCM_RT_OP_CMP_GE_F64      @TCM_RT_OP_CMP_GE_F64@
+#define TCM_RT_OP_CMP_GT_F64      @TCM_RT_OP_CMP_GT_F64@
+#define TCM_RT_OP_CMP_UNORD_F64   @TCM_RT_OP_CMP_UNORD_F64@
+#define TCM_RT_OP_CMP_F64         @TCM_RT_OP_CMP_F64@
+
+/* float <-> float / half conversions */
+#define TCM_RT_OP_SF2DF           @TCM_RT_OP_SF2DF@
+#define TCM_RT_OP_DF2SF           @TCM_RT_OP_DF2SF@
+#define TCM_RT_OP_HF2SF           @TCM_RT_OP_HF2SF@
+#define TCM_RT_OP_SF2HF           @TCM_RT_OP_SF2HF@
+#define TCM_RT_OP_DF2HF           @TCM_RT_OP_DF2HF@
+
+/* float -> integer */
+#define TCM_RT_OP_FIX_F32_S32     @TCM_RT_OP_FIX_F32_S32@
+#define TCM_RT_OP_FIX_F32_S64     @TCM_RT_OP_FIX_F32_S64@
+#define TCM_RT_OP_FIX_F32_U32     @TCM_RT_OP_FIX_F32_U32@
+#define TCM_RT_OP_FIX_F32_U64     @TCM_RT_OP_FIX_F32_U64@
+#define TCM_RT_OP_FIX_F64_S32     @TCM_RT_OP_FIX_F64_S32@
+#define TCM_RT_OP_FIX_F64_S64     @TCM_RT_OP_FIX_F64_S64@
+#define TCM_RT_OP_FIX_F64_U32     @TCM_RT_OP_FIX_F64_U32@
+#define TCM_RT_OP_FIX_F64_U64     @TCM_RT_OP_FIX_F64_U64@
+
+/* integer -> float */
+#define TCM_RT_OP_FLOAT_S32_F32   @TCM_RT_OP_FLOAT_S32_F32@
+#define TCM_RT_OP_FLOAT_S64_F32   @TCM_RT_OP_FLOAT_S64_F32@
+#define TCM_RT_OP_FLOAT_U32_F32   @TCM_RT_OP_FLOAT_U32_F32@
+#define TCM_RT_OP_FLOAT_U64_F32   @TCM_RT_OP_FLOAT_U64_F32@
+#define TCM_RT_OP_FLOAT_S32_F64   @TCM_RT_OP_FLOAT_S32_F64@
+#define TCM_RT_OP_FLOAT_S64_F64   @TCM_RT_OP_FLOAT_S64_F64@
+#define TCM_RT_OP_FLOAT_U32_F64   @TCM_RT_OP_FLOAT_U32_F64@
+#define TCM_RT_OP_FLOAT_U64_F64   @TCM_RT_OP_FLOAT_U64_F64@
+
+/* powi: arg0 = base, arg1 = integer exponent */
+#define TCM_RT_OP_POW_F32         @TCM_RT_OP_POW_F32@
+#define TCM_RT_OP_POW_F64         @TCM_RT_OP_POW_F64@
+
+/* powi: arg0 = base, arg1 = integer exponent */
+
+/* complex: arg0 = a.re, arg1 = a.im, arg2 = b.re, arg3 = b.im */
+#define TCM_RT_OP_MUL_C32         @TCM_RT_OP_MUL_C32@
+#define TCM_RT_OP_DIV_C32         @TCM_RT_OP_DIV_C32@
+#define TCM_RT_OP_MUL_C64         @TCM_RT_OP_MUL_C64@
+#define TCM_RT_OP_DIV_C64         @TCM_RT_OP_DIV_C64@
+
+/* 64-bit integer: arithmetic */
+#define TCM_RT_OP_MUL_I64         @TCM_RT_OP_MUL_I64@
+#define TCM_RT_OP_NEG_I64         @TCM_RT_OP_NEG_I64@
+#define TCM_RT_OP_DIV_I64         @TCM_RT_OP_DIV_I64@
+#define TCM_RT_OP_MOD_I64         @TCM_RT_OP_MOD_I64@
+#define TCM_RT_OP_UDIV_I64        @TCM_RT_OP_UDIV_I64@
+#define TCM_RT_OP_UMOD_I64        @TCM_RT_OP_UMOD_I64@
+#define TCM_RT_OP_DIVMOD_I64      @TCM_RT_OP_DIVMOD_I64@
+#define TCM_RT_OP_UDIVMOD_I64     @TCM_RT_OP_UDIVMOD_I64@
+
+/* 64-bit integer: shifts (arg1 = count, low 32 bits) */
+#define TCM_RT_OP_SHL_I64         @TCM_RT_OP_SHL_I64@
+#define TCM_RT_OP_SHR_I64         @TCM_RT_OP_SHR_I64@
+#define TCM_RT_OP_USHR_I64        @TCM_RT_OP_USHR_I64@
+
+/* 64-bit integer: bit manipulation */
+#define TCM_RT_OP_FFS_I64         @TCM_RT_OP_FFS_I64@
+#define TCM_RT_OP_CLZ_I64         @TCM_RT_OP_CLZ_I64@
+#define TCM_RT_OP_CTZ_I64         @TCM_RT_OP_CTZ_I64@
+#define TCM_RT_OP_POPCOUNT_I64    @TCM_RT_OP_POPCOUNT_I64@
+#define TCM_RT_OP_PARITY_I64      @TCM_RT_OP_PARITY_I64@
+#define TCM_RT_OP_BSWAP_I64       @TCM_RT_OP_BSWAP_I64@
+
+/* 64-bit integer: comparison (RES0: 0/1/2) and overflow-checked */
+#define TCM_RT_OP_CMP_I64         @TCM_RT_OP_CMP_I64@
+#define TCM_RT_OP_UCMP_I64        @TCM_RT_OP_UCMP_I64@
+#define TCM_RT_OP_ABSV_I64        @TCM_RT_OP_ABSV_I64@
+#define TCM_RT_OP_NEGV_I64        @TCM_RT_OP_NEGV_I64@
+#define TCM_RT_OP_ADDV_I64        @TCM_RT_OP_ADDV_I64@
+#define TCM_RT_OP_SUBV_I64        @TCM_RT_OP_SUBV_I64@
+#define TCM_RT_OP_MULV_I64        @TCM_RT_OP_MULV_I64@
+#define TCM_RT_OP_MULO_I64        @TCM_RT_OP_MULO_I64@
+
+/* 32-bit integer: division */
+#define TCM_RT_OP_DIV_I32         @TCM_RT_OP_DIV_I32@
+#define TCM_RT_OP_MOD_I32         @TCM_RT_OP_MOD_I32@
+#define TCM_RT_OP_UDIV_I32        @TCM_RT_OP_UDIV_I32@
+#define TCM_RT_OP_UMOD_I32        @TCM_RT_OP_UMOD_I32@
+#define TCM_RT_OP_DIVMOD_I32      @TCM_RT_OP_DIVMOD_I32@
+#define TCM_RT_OP_UDIVMOD_I32     @TCM_RT_OP_UDIVMOD_I32@
+
+/* 32-bit integer: bit manipulation */
+#define TCM_RT_OP_FFS_I32         @TCM_RT_OP_FFS_I32@
+#define TCM_RT_OP_CLZ_I32         @TCM_RT_OP_CLZ_I32@
+#define TCM_RT_OP_CTZ_I32         @TCM_RT_OP_CTZ_I32@
+#define TCM_RT_OP_POPCOUNT_I32    @TCM_RT_OP_POPCOUNT_I32@
+#define TCM_RT_OP_PARITY_I32      @TCM_RT_OP_PARITY_I32@
+#define TCM_RT_OP_BSWAP_I32       @TCM_RT_OP_BSWAP_I32@
+
+/* 32-bit integer: overflow-checked */
+#define TCM_RT_OP_ABSV_I32        @TCM_RT_OP_ABSV_I32@
+#define TCM_RT_OP_NEGV_I32        @TCM_RT_OP_NEGV_I32@
+#define TCM_RT_OP_ADDV_I32        @TCM_RT_OP_ADDV_I32@
+#define TCM_RT_OP_SUBV_I32        @TCM_RT_OP_SUBV_I32@
+#define TCM_RT_OP_MULV_I32        @TCM_RT_OP_MULV_I32@
+#define TCM_RT_OP_MULO_I32        @TCM_RT_OP_MULO_I32@
+
+/* ══ libm takeover ══════════════════════════════════════════════════════
+ * picolibc's libm functions are user-visible API (<math.h>), so unlike the
+ * compiler-runtime opcodes above these are reached by explicit user calls.
+ * The encoding is identical: operands in ARG, results in RES, one rule for
+ * every shape.
+ *
+ * Reserved layout (allocated per family as it is implemented):
+ *   0x80..0x87  幂根      sqrt cbrt pow hypot
+ *   0x88..0x97  三角      sin cos sincos tan asin acos atan atan2
+ *   0x98..0x9D  指数      exp exp2 expm1
+ *   0x9E..0xA5  对数      log log2 log10 log1p
+ *   0xA6..0xB1  双曲      sinh cosh tanh asinh acosh atanh
+ *   0xB2..0xBB  误差/伽马 erf erfc tgamma lgamma lgamma_r
+ *   0xBC..0xC7  贝塞尔    j0 j1 jn y0 y1 yn
+ *   0xC8..0xCB  取余      fmod remainder
+ *   0xCC..0xD7  舍入      floor ceil trunc round rint nearbyint
+ *   0xE0+       预留      复合 / 批处理算子
+ *
+ * Each function owns an adjacent pair: <base> is the 32-bit form (sqrtf),
+ * <base + 1> the 64-bit form (sqrt).
+ */
+
+/* 幂根 */
+#define TCM_RT_OP_LIBM_SQRT_F32        @TCM_RT_OP_LIBM_SQRT_F32@
+#define TCM_RT_OP_LIBM_SQRT_F64        @TCM_RT_OP_LIBM_SQRT_F64@
+
+/* 舍入 */
+#define TCM_RT_OP_LIBM_FLOOR_F32       @TCM_RT_OP_LIBM_FLOOR_F32@
+#define TCM_RT_OP_LIBM_FLOOR_F64       @TCM_RT_OP_LIBM_FLOOR_F64@
+#define TCM_RT_OP_LIBM_CEIL_F32        @TCM_RT_OP_LIBM_CEIL_F32@
+#define TCM_RT_OP_LIBM_CEIL_F64        @TCM_RT_OP_LIBM_CEIL_F64@
+#define TCM_RT_OP_LIBM_TRUNC_F32       @TCM_RT_OP_LIBM_TRUNC_F32@
+#define TCM_RT_OP_LIBM_TRUNC_F64       @TCM_RT_OP_LIBM_TRUNC_F64@
+#define TCM_RT_OP_LIBM_ROUND_F32       @TCM_RT_OP_LIBM_ROUND_F32@
+#define TCM_RT_OP_LIBM_ROUND_F64       @TCM_RT_OP_LIBM_ROUND_F64@
+#define TCM_RT_OP_LIBM_RINT_F32        @TCM_RT_OP_LIBM_RINT_F32@
+#define TCM_RT_OP_LIBM_RINT_F64        @TCM_RT_OP_LIBM_RINT_F64@
+#define TCM_RT_OP_LIBM_NEARBYINT_F32   @TCM_RT_OP_LIBM_NEARBYINT_F32@
+#define TCM_RT_OP_LIBM_NEARBYINT_F64   @TCM_RT_OP_LIBM_NEARBYINT_F64@
+
+/* 其余族 */
+#define TCM_RT_OP_LIBM_CBRTF_F32 @TCM_RT_OP_LIBM_CBRTF_F32@
+#define TCM_RT_OP_LIBM_CBRT_F64 @TCM_RT_OP_LIBM_CBRT_F64@
+#define TCM_RT_OP_LIBM_SINF_F32 @TCM_RT_OP_LIBM_SINF_F32@
+#define TCM_RT_OP_LIBM_SIN_F64 @TCM_RT_OP_LIBM_SIN_F64@
+#define TCM_RT_OP_LIBM_COSF_F32 @TCM_RT_OP_LIBM_COSF_F32@
+#define TCM_RT_OP_LIBM_COS_F64 @TCM_RT_OP_LIBM_COS_F64@
+#define TCM_RT_OP_LIBM_TANF_F32 @TCM_RT_OP_LIBM_TANF_F32@
+#define TCM_RT_OP_LIBM_TAN_F64 @TCM_RT_OP_LIBM_TAN_F64@
+#define TCM_RT_OP_LIBM_ASINF_F32 @TCM_RT_OP_LIBM_ASINF_F32@
+#define TCM_RT_OP_LIBM_ASIN_F64 @TCM_RT_OP_LIBM_ASIN_F64@
+#define TCM_RT_OP_LIBM_ACOSF_F32 @TCM_RT_OP_LIBM_ACOSF_F32@
+#define TCM_RT_OP_LIBM_ACOS_F64 @TCM_RT_OP_LIBM_ACOS_F64@
+#define TCM_RT_OP_LIBM_ATANF_F32 @TCM_RT_OP_LIBM_ATANF_F32@
+#define TCM_RT_OP_LIBM_ATAN_F64 @TCM_RT_OP_LIBM_ATAN_F64@
+#define TCM_RT_OP_LIBM_EXPF_F32 @TCM_RT_OP_LIBM_EXPF_F32@
+#define TCM_RT_OP_LIBM_EXP_F64 @TCM_RT_OP_LIBM_EXP_F64@
+#define TCM_RT_OP_LIBM_EXPM1F_F32 @TCM_RT_OP_LIBM_EXPM1F_F32@
+#define TCM_RT_OP_LIBM_EXPM1_F64 @TCM_RT_OP_LIBM_EXPM1_F64@
+#define TCM_RT_OP_LIBM_LOGF_F32 @TCM_RT_OP_LIBM_LOGF_F32@
+#define TCM_RT_OP_LIBM_LOG_F64 @TCM_RT_OP_LIBM_LOG_F64@
+#define TCM_RT_OP_LIBM_LOG10F_F32 @TCM_RT_OP_LIBM_LOG10F_F32@
+#define TCM_RT_OP_LIBM_LOG10_F64 @TCM_RT_OP_LIBM_LOG10_F64@
+#define TCM_RT_OP_LIBM_LOG1PF_F32 @TCM_RT_OP_LIBM_LOG1PF_F32@
+#define TCM_RT_OP_LIBM_LOG1P_F64 @TCM_RT_OP_LIBM_LOG1P_F64@
+#define TCM_RT_OP_LIBM_SINHF_F32 @TCM_RT_OP_LIBM_SINHF_F32@
+#define TCM_RT_OP_LIBM_SINH_F64 @TCM_RT_OP_LIBM_SINH_F64@
+#define TCM_RT_OP_LIBM_COSHF_F32 @TCM_RT_OP_LIBM_COSHF_F32@
+#define TCM_RT_OP_LIBM_COSH_F64 @TCM_RT_OP_LIBM_COSH_F64@
+#define TCM_RT_OP_LIBM_TANHF_F32 @TCM_RT_OP_LIBM_TANHF_F32@
+#define TCM_RT_OP_LIBM_TANH_F64 @TCM_RT_OP_LIBM_TANH_F64@
+#define TCM_RT_OP_LIBM_ASINHF_F32 @TCM_RT_OP_LIBM_ASINHF_F32@
+#define TCM_RT_OP_LIBM_ASINH_F64 @TCM_RT_OP_LIBM_ASINH_F64@
+#define TCM_RT_OP_LIBM_ACOSHF_F32 @TCM_RT_OP_LIBM_ACOSHF_F32@
+#define TCM_RT_OP_LIBM_ACOSH_F64 @TCM_RT_OP_LIBM_ACOSH_F64@
+#define TCM_RT_OP_LIBM_ATANHF_F32 @TCM_RT_OP_LIBM_ATANHF_F32@
+#define TCM_RT_OP_LIBM_ATANH_F64 @TCM_RT_OP_LIBM_ATANH_F64@
+#define TCM_RT_OP_LIBM_ERFF_F32 @TCM_RT_OP_LIBM_ERFF_F32@
+#define TCM_RT_OP_LIBM_ERF_F64 @TCM_RT_OP_LIBM_ERF_F64@
+#define TCM_RT_OP_LIBM_ERFCF_F32 @TCM_RT_OP_LIBM_ERFCF_F32@
+#define TCM_RT_OP_LIBM_ERFC_F64 @TCM_RT_OP_LIBM_ERFC_F64@
+#define TCM_RT_OP_LIBM_TGAMMAF_F32 @TCM_RT_OP_LIBM_TGAMMAF_F32@
+#define TCM_RT_OP_LIBM_TGAMMA_F64 @TCM_RT_OP_LIBM_TGAMMA_F64@
+#define TCM_RT_OP_LIBM_J0F_F32 @TCM_RT_OP_LIBM_J0F_F32@
+#define TCM_RT_OP_LIBM_J0_F64 @TCM_RT_OP_LIBM_J0_F64@
+#define TCM_RT_OP_LIBM_J1F_F32 @TCM_RT_OP_LIBM_J1F_F32@
+#define TCM_RT_OP_LIBM_J1_F64 @TCM_RT_OP_LIBM_J1_F64@
+#define TCM_RT_OP_LIBM_Y0F_F32 @TCM_RT_OP_LIBM_Y0F_F32@
+#define TCM_RT_OP_LIBM_Y0_F64 @TCM_RT_OP_LIBM_Y0_F64@
+#define TCM_RT_OP_LIBM_Y1F_F32 @TCM_RT_OP_LIBM_Y1F_F32@
+#define TCM_RT_OP_LIBM_Y1_F64 @TCM_RT_OP_LIBM_Y1_F64@
+/* 取余 */
+#define TCM_RT_OP_LIBM_REMAINDER_F64 @TCM_RT_OP_LIBM_REMAINDER_F64@
+#define TCM_RT_OP_LIBM_ILOGB_F64 @TCM_RT_OP_LIBM_ILOGB_F64@
+#define TCM_RT_OP_LIBM_POWF_F32   @TCM_RT_OP_LIBM_POWF_F32@
+#define TCM_RT_OP_LIBM_POW_F64    @TCM_RT_OP_LIBM_POW_F64@
+#define TCM_RT_OP_LIBM_HYPOTF_F32 @TCM_RT_OP_LIBM_HYPOTF_F32@
+#define TCM_RT_OP_LIBM_HYPOT_F64  @TCM_RT_OP_LIBM_HYPOT_F64@
+#define TCM_RT_OP_LIBM_ATAN2F_F32 @TCM_RT_OP_LIBM_ATAN2F_F32@
+#define TCM_RT_OP_LIBM_ATAN2_F64  @TCM_RT_OP_LIBM_ATAN2_F64@
+#define TCM_RT_OP_LIBM_REMAINDERF_F32 @TCM_RT_OP_LIBM_REMAINDERF_F32@
+#define TCM_RT_OP_LIBM_REMAINDER_F64  @TCM_RT_OP_LIBM_REMAINDER_F64@
+#define TCM_RT_OP_LIBM_ILOGBF_F32 @TCM_RT_OP_LIBM_ILOGBF_F32@
+#define TCM_RT_OP_LIBM_ILOGB_F64  @TCM_RT_OP_LIBM_ILOGB_F64@
+
+#define TCM_RT_OP_LIBM_FMODF_F32  @TCM_RT_OP_LIBM_FMODF_F32@
+#define TCM_RT_OP_LIBM_FMOD_F64   @TCM_RT_OP_LIBM_FMOD_F64@
+
+#define TCM_RT_OP_LIBM_LOGBF_F32 @TCM_RT_OP_LIBM_LOGBF_F32@
+#define TCM_RT_OP_LIBM_LOGB_F64 @TCM_RT_OP_LIBM_LOGB_F64@
+#define TCM_RT_OP_LIBM_POWF_F32 @TCM_RT_OP_LIBM_POWF_F32@
+#define TCM_RT_OP_LIBM_HYPOTF_F32 @TCM_RT_OP_LIBM_HYPOTF_F32@
+#define TCM_RT_OP_LIBM_ATAN2F_F32 @TCM_RT_OP_LIBM_ATAN2F_F32@
+#define TCM_RT_OP_LIBM_REMAINDERF_F32 @TCM_RT_OP_LIBM_REMAINDERF_F32@
+#define TCM_RT_OP_LIBM_JNF_F32 @TCM_RT_OP_LIBM_JNF_F32@
+#define TCM_RT_OP_LIBM_YNF_F32 @TCM_RT_OP_LIBM_YNF_F32@
+#define TCM_RT_OP_LIBM_SINCOSF_F32 @TCM_RT_OP_LIBM_SINCOSF_F32@
+#define TCM_RT_OP_LIBM_SINCOS_F64 @TCM_RT_OP_LIBM_SINCOS_F64@
+#define TCM_RT_OP_LIBM_ILOGBF_F32 @TCM_RT_OP_LIBM_ILOGBF_F32@
+
+
+
+#define TCM_RT_OP_LIBM_JN_F64 @TCM_RT_OP_LIBM_JN_F64@
+#define TCM_RT_OP_LIBM_YN_F64 @TCM_RT_OP_LIBM_YN_F64@
+
+#endif /* TCRV_MMIO_RT_H */

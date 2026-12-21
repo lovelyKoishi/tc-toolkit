@@ -1,0 +1,40 @@
+// builtins 3..9: asr, clz, ctz, ror, rol, min, max, array, random
+
+
+
+
+
+
+
+
+def pick(x: U8, y: U8) U8 {
+  return min(x, max(y, U8 3))
+}
+
+run_sim: while true {
+  var a = asr(S32 -8, 1)
+  var b = asr(S32 -8, 2)
+  var c = clz(U8 1)
+  var d = ror(U8 0x81, 1)
+  var m = min(U8 7, U8 9)
+  var n = max(S32 -2, S32 3)
+  var t = array(<U8>, 4)
+  var s = random()
+  var q = random(100)
+  var p = pick(U8 5, U8 7)
+  var r = asr(S32 -1, U8 1)
+  var u = ror(U8 2, U8 1)
+
+  var c0 = clz(U8 0)
+  var c1 = ctz(U8 0)
+  var c2 = ctz(U32 8)
+
+  var c3 = rol(U8 0x81, 1)
+  var c4 = rol(U8 1, 8)
+  var c5 = ror(U8 1, 8)
+
+  var c6 = ror(U32 0x00FFFF00, U32 16)
+  var c7 = ror(U32 1, U32 33)
+  var c8 = rol(U32 0x80000001, U32 1)
+  t[1] = U8 (d)
+}

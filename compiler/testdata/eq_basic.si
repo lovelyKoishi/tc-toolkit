@@ -1,0 +1,16 @@
+def add(a: Int, b: Int) Int {
+    return a + b
+}
+
+run_sim: while true {
+
+    var i = 0
+
+    while i < 5 {
+        store(Ptr 0x150000000 + i * 8, U64 (add(i, 7)))
+        store(Ptr 0x150000040, U64 (i * 3))
+        i += 1
+    }
+
+    break run_sim
+}
