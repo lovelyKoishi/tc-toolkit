@@ -10,6 +10,12 @@ either forward to the original compiler or compile with the unofficial
 Simplex -> LLVM IR -> x64/arm64 pipeline, and it draws a small toolbox panel inside the
 game's frame for switching optimizations on and off.
 
+## Disclaimer
+
+This is a personal, open-source hobby project. It is not affiliated with, endorsed by, or
+connected to LevelHead, the developer of *Turing Complete*. It does not redistribute any
+proprietary game assets.
+
 ## Optimization
 
 The in-game toolbox (bottom-right) has a row of toggle buttons: green = on, gray = off.
