@@ -51,3 +51,6 @@ set_target_properties(mods_engine PROPERTIES
 add_subdirectory(ffff0000-ffff0020-semihost)
 add_subdirectory(ffff0020-ffff0060-mmiort)
 add_subdirectory(ffff0060-ffff00a0-gfx)
+if(UNIX AND NOT APPLE)
+  add_subdirectory(ffff00a0-ffff00c0-vcap)
+endif()
